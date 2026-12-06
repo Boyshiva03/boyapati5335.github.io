@@ -389,7 +389,149 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-}        
+}  
+
+        /* --- Glassmorphic Swipeable Photo Carousel --- */
+.carousel-card {
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    position: relative;
+}
+
+.carousel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.carousel-header h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #ffeb3b;
+}
+
+.album-ext-link {
+    background: rgba(255, 235, 59, 0.2);
+    border: 1px solid #ffeb3b;
+    color: #ffeb3b;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: bold;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.album-ext-link:hover {
+    background: #ffeb3b;
+    color: #121212;
+}
+
+.carousel-wrapper {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* Native Touch-Swipe Track */
+.carousel-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;  /* IE/Edge */
+}
+
+.carousel-track::-webkit-scrollbar {
+    display: none; /* Chrome/Safari */
+}
+
+.carousel-slide {
+    flex: 0 0 100%;
+    width: 100%;
+    scroll-snap-align: center;
+    position: relative;
+}
+
+.carousel-slide img {
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+    display: block;
+    cursor: zoom-in;
+}
+
+.slide-caption {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+    color: #ffffff;
+    padding: 20px 14px 10px 14px;
+    font-size: 0.85rem;
+}
+
+/* Desktop Left/Right Arrow Buttons */
+.carousel-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(6px);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, transform 0.15s;
+    z-index: 5;
+}
+
+.carousel-nav-btn:hover {
+    background: #ffeb3b;
+    color: #121212;
+    transform: translateY(-50%) scale(1.08);
+}
+
+.carousel-prev { left: 10px; }
+.carousel-next { right: 10px; }
+
+/* Dot Indicators */
+.carousel-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.carousel-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.carousel-dot.active {
+    background: #ffeb3b;
+    width: 20px;
+    border-radius: 6px;
+}
+        
     </style>
 
  <!-- PWA Settings -->
@@ -446,6 +588,27 @@
                                 <img src="images/img3.webp" onerror="this.src='images/img3.JPG'">
                             </div>
                         </div>
+    <!-- Glassmorphic Swipeable Photo Gallery Card -->
+                        <div class="carousel-card">
+                            <div class="carousel-header">
+                                <h3>📸 Family Album Highlights</h3>
+                                <a href="https://photos.app.goo.gl/YOUR_ALBUM_LINK" target="_blank" rel="noopener noreferrer" class="album-ext-link">
+                                    Full Album ↗
+                                </a>
+                            </div>
+                        
+                            <div class="carousel-wrapper">
+                                <button class="carousel-nav-btn carousel-prev" type="button" onclick="moveCarousel(-1)" aria-label="Previous photo">❮</button>
+                                
+                                <div id="gphotoTrack" class="carousel-track">
+                                    <!-- Slides populated dynamically via JavaScript -->
+                                </div>
+                        
+                                <button class="carousel-nav-btn carousel-next" type="button" onclick="moveCarousel(1)" aria-label="Next photo">❯</button>
+                            </div>
+                        
+                            <div id="gphotoDots" class="carousel-dots"></div>
+                        </div>                            
 
     <!-- Section: Milestone & Celebration Countdowns -->
                             <div class="section-card">
@@ -829,7 +992,77 @@ function loadDynamicVideoFeed() {
 }
 
 // Call during initial load
-document.addEventListener('DOMContentLoaded', loadDynamicVideoFeed);    
+document.addEventListener('DOMContentLoaded', loadDynamicVideoFeed);   
+
+    // --- Swipeable Google Photos Carousel Logic ---
+const GOOGLE_ALBUM_PHOTOS = [
+    {
+        url: "https://lh3.googleusercontent.com/pw/YOUR_FIRST_PHOTO_ID=w1200",
+        caption: "Family Outing & Memories"
+    },
+    {
+        url: "https://lh3.googleusercontent.com/pw/YOUR_SECOND_PHOTO_ID=w1200",
+        caption: "Weekend Celebration"
+    },
+    {
+        url: "https://lh3.googleusercontent.com/pw/YOUR_THIRD_PHOTO_ID=w1200",
+        caption: "Special Moments"
+    }
+];
+
+function initPhotoCarousel() {
+    const track = document.getElementById('gphotoTrack');
+    const dotsContainer = document.getElementById('gphotoDots');
+    if (!track || !dotsContainer) return;
+
+    track.innerHTML = '';
+    dotsContainer.innerHTML = '';
+
+    GOOGLE_ALBUM_PHOTOS.forEach((photo, index) => {
+        // Create Slide
+        const slide = document.createElement('div');
+        slide.className = 'carousel-slide';
+        slide.innerHTML = `
+            <img src="${photo.url}" alt="${photo.caption}" loading="lazy">
+            ${photo.caption ? `<div class="slide-caption">${photo.caption}</div>` : ''}
+        `;
+
+        // Connect to your Phase 1 Lightbox on click
+        slide.querySelector('img').addEventListener('click', () => {
+            if (typeof openLightbox === 'function') openLightbox(photo.url);
+        });
+        track.appendChild(slide);
+
+        // Create Dot Indicator
+        const dot = document.createElement('span');
+        dot.className = index === 0 ? 'carousel-dot active' : 'carousel-dot';
+        dot.onclick = () => {
+            track.scrollTo({ left: track.clientWidth * index, behavior: 'smooth' });
+        };
+        dotsContainer.appendChild(dot);
+    });
+
+    // Update active dot automatically when user swipes on mobile or clicks arrows
+    track.addEventListener('scroll', () => {
+        const activeIndex = Math.round(track.scrollLeft / track.clientWidth);
+        document.querySelectorAll('.carousel-dot').forEach((d, i) => {
+            d.classList.toggle('active', i === activeIndex);
+        });
+    }, { passive: true });
+}
+
+function moveCarousel(direction) {
+    const track = document.getElementById('gphotoTrack');
+    if (!track) return;
+
+    const currentIndex = Math.round(track.scrollLeft / track.clientWidth);
+    const total = GOOGLE_ALBUM_PHOTOS.length;
+    const nextIndex = (currentIndex + direction + total) % total;
+
+    track.scrollTo({ left: track.clientWidth * nextIndex, behavior: 'smooth' });
+}
+
+document.addEventListener('DOMContentLoaded', initPhotoCarousel);
 
 </script>
 <!-- Lightbox Modal -->
